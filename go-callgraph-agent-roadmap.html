@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Go CallGraph × Neo4j — LLM Agent 落地方案 Roadmap</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #1a1a2e;
+  --paper: #faf9f6;
+  --paper-warm: #f5f3ee;
+  --paper-cool: #f0f1f5;
+  --mid: #8b8b9e;
+  --border: #d8d5cf;
+  --border-strong: #b0ada5;
+  --go-blue: #00add8;
+  --go-blue-bg: rgba(0,173,216,0.06);
+  --neo: #018bff;
+  --neo-bg: rgba(1,139,255,0.06);
+  --llm: #e85d26;
+  --llm-bg: rgba(232,93,38,0.05);
+  --green: #2d9d5c;
+  --green-bg: rgba(45,157,92,0.05);
+  --red: #c73e3a;
+  --purple: #6b5ce7;
+  --purple-bg: rgba(107,92,231,0.05);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:32px; }
+
+body {
+  font-family: 'IBM Plex Sans', -apple-system, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.85;
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* === HERO === */
+.hero {
+  max-width: 840px;
+  margin: 0 auto;
+  padding: 72px 48px 48px;
+}
+
+.hero-eyebrow {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--go-blue);
+  margin-bottom: 16px;
+}
+
+.hero h1 {
+  font-family: 'DM Serif Display', serif;
+  font-size: 44px;
+  line-height: 1.15;
+  color: var(--ink);
+  margin-bottom: 20px;
+  letter-spacing: -0.5px;
+}
+
+.hero h1 em {
+  font-style: normal;
+  background: linear-gradient(120deg, var(--go-blue), var(--neo));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.hero-sub {
+  font-size: 17px;
+  color: var(--mid);
+  line-height: 1.7;
+  max-width: 640px;
+  font-weight: 300;
+}
+
+.hero-tags {
+  display: flex;
+  gap: 8px;
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+
+.tag {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 12px;
+  border-radius: 3px;
+  border: 1px solid;
+}
+.tag-go { border-color: var(--go-blue); color: var(--go-blue); background: var(--go-blue-bg); }
+.tag-neo { border-color: var(--neo); color: var(--neo); background: var(--neo-bg); }
+.tag-llm { border-color: var(--llm); color: var(--llm); background: var(--llm-bg); }
+.tag-agent { border-color: var(--purple); color: var(--purple); background: var(--purple-bg); }
+
+/* === MAIN LAYOUT === */
+.main { max-width: 840px; margin: 0 auto; padding: 0 48px 120px; }
+
+/* === SECTION === */
+.section { margin-bottom: 56px; }
+
+h2 {
+  font-family: 'DM Serif Display', serif;
+  font-size: 28px;
+  color: var(--ink);
+  margin-bottom: 8px;
+  letter-spacing: -0.3px;
+}
+
+.section-rule {
+  width: 48px;
+  height: 2px;
+  background: var(--go-blue);
+  margin-bottom: 24px;
+}
+
+h3 {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 28px 0 12px;
+}
+
+h4 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 20px 0 8px;
+}
+
+p { margin-bottom: 14px; }
+strong { font-weight: 600; }
+a { color: var(--neo); text-decoration: none; border-bottom: 1px solid rgba(1,139,255,0.3); }
+a:hover { border-bottom-color: var(--neo); }
+
+/* === SCENARIO CARD === */
+.scenario-card {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 32px 36px;
+  margin: 24px 0 32px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  position: relative;
+  overflow: hidden;
+}
+
+.scenario-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--go-blue), var(--neo), var(--llm));
+}
+
+.scenario-card .sc-title {
+  font-family: 'DM Serif Display', serif;
+  font-size: 22px;
+  margin-bottom: 4px;
+}
+
+.scenario-card .sc-subtitle {
+  font-size: 14px;
+  color: var(--mid);
+  margin-bottom: 16px;
+  font-weight: 300;
+}
+
+/* === CALLOUT === */
+.callout {
+  border-left: 3px solid;
+  padding: 16px 20px;
+  margin: 18px 0 22px;
+  border-radius: 0 6px 6px 0;
+  font-size: 14px;
+}
+
+.callout-title {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.callout.why { border-color: var(--go-blue); background: var(--go-blue-bg); }
+.callout.why .callout-title { color: var(--go-blue); }
+.callout.tip { border-color: var(--green); background: var(--green-bg); }
+.callout.tip .callout-title { color: var(--green); }
+.callout.warn { border-color: var(--llm); background: var(--llm-bg); }
+.callout.warn .callout-title { color: var(--llm); }
+.callout.idea { border-color: var(--purple); background: var(--purple-bg); }
+.callout.idea .callout-title { color: var(--purple); }
+
+.callout p:last-child { margin-bottom: 0; }
+
+/* === CODE === */
+pre {
+  background: #1e1e2e;
+  color: #cdd6f4;
+  border-radius: 8px;
+  padding: 20px 24px;
+  overflow-x: auto;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  line-height: 1.65;
+  margin: 14px 0 22px;
+}
+
+code {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  background: var(--paper-cool);
+  padding: 1px 6px;
+  border-radius: 3px;
+  color: var(--purple);
+}
+
+pre code { background: none; color: inherit; padding: 0; }
+
+.code-file {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  color: var(--mid);
+  margin-bottom: -10px;
+  display: block;
+}
+
+.kw { color: #cba6f7; }
+.fn { color: #89b4fa; }
+.str { color: #a6e3a1; }
+.cm { color: #6c7086; font-style: italic; }
+.num { color: #fab387; }
+.type { color: #f9e2af; }
+.op { color: #89dceb; }
+
+/* === TABLE === */
+table { width: 100%; border-collapse: collapse; margin: 14px 0 22px; font-size: 14px; }
+th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+th { font-weight: 600; font-size: 11px; letter-spacing: 0.5px; text-transform: uppercase; color: var(--mid); background: var(--paper-warm); }
+
+/* === ROADMAP VISUAL === */
+.roadmap {
+  position: relative;
+  padding-left: 36px;
+  margin: 24px 0 32px;
+}
+
+.roadmap::before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  background: var(--border);
+}
+
+.rm-phase {
+  position: relative;
+  margin-bottom: 28px;
+  padding-left: 20px;
+}
+
+.rm-phase::before {
+  content: '';
+  position: absolute;
+  left: -28px;
+  top: 8px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid;
+}
+
+.rm-phase.p0::before { border-color: var(--green); background: var(--green); }
+.rm-phase.p1::before { border-color: var(--go-blue); background: var(--go-blue); }
+.rm-phase.p2::before { border-color: var(--neo); background: var(--neo); }
+.rm-phase.p3::before { border-color: var(--purple); background: var(--purple); }
+
+.rm-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.rm-phase.p0 .rm-label { color: var(--green); }
+.rm-phase.p1 .rm-label { color: var(--go-blue); }
+.rm-phase.p2 .rm-label { color: var(--neo); }
+.rm-phase.p3 .rm-label { color: var(--purple); }
+
+.rm-title {
+  font-weight: 600;
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+
+.rm-detail {
+  font-size: 14px;
+  color: #555;
+  line-height: 1.7;
+}
+
+.rm-time {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  color: var(--mid);
+  margin-top: 4px;
+}
+
+/* === DIAGRAM === */
+.diagram-box {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 24px 28px;
+  margin: 18px 0 24px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  overflow-x: auto;
+  white-space: pre;
+  color: var(--ink);
+}
+
+.d-go { color: var(--go-blue); font-weight: 600; }
+.d-neo { color: var(--neo); font-weight: 600; }
+.d-llm { color: var(--llm); font-weight: 600; }
+.d-dim { color: var(--mid); }
+.d-green { color: var(--green); font-weight: 600; }
+.d-purple { color: var(--purple); font-weight: 600; }
+
+/* === CHECKLIST === */
+.checklist { list-style: none; margin: 12px 0 20px; padding: 0; }
+.checklist li {
+  padding: 6px 0 6px 28px;
+  position: relative;
+  font-size: 14px;
+}
+.checklist li::before {
+  content: '☐';
+  position: absolute;
+  left: 0;
+  color: var(--mid);
+  font-size: 16px;
+}
+.checklist li.done::before { content: '☑'; color: var(--green); }
+
+/* === NUMBERED LIST === */
+ol { margin: 10px 0 18px 24px; }
+ul { margin: 10px 0 18px 20px; }
+li { margin-bottom: 5px; }
+
+/* === SEPARATOR === */
+hr { border: none; border-top: 1px solid var(--border); margin: 48px 0; }
+
+/* === FOOTER === */
+.footer {
+  text-align: center;
+  padding: 32px 48px;
+  font-size: 13px;
+  color: var(--mid);
+  border-top: 1px solid var(--border);
+  max-width: 840px;
+  margin: 0 auto;
+}
+
+@media (max-width: 640px) {
+  .hero { padding: 48px 20px 32px; }
+  .hero h1 { font-size: 30px; }
+  .main { padding: 0 20px 80px; }
+  .scenario-card { padding: 24px 20px; }
+  pre { padding: 16px; font-size: 12px; }
+}
+
+@media print {
+  pre { border: 1px solid #ccc; background: #f8f8f8; color: #333; }
+  .scenario-card { box-shadow: none; border: 1px solid #999; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===================== HERO ===================== -->
+<header class="hero">
+  <div class="hero-eyebrow">技术方案 Roadmap · 2026.03</div>
+  <h1>Go CallGraph 变更影响分析 <em>Agent</em></h1>
+  <p class="hero-sub">
+    你已经有 Go 静态分析和 Neo4j 加载能力。这份文档帮你用<strong>最短路径</strong>把它变成一个能回答"改了这个函数会炸哪里"的 LLM Agent —— 一个真正有用的落地场景，同时也是学习 Agent 开发的最佳切入点。
+  </p>
+  <div class="hero-tags">
+    <span class="tag tag-go">Go CallGraph</span>
+    <span class="tag tag-neo">Neo4j</span>
+    <span class="tag tag-llm">LLM</span>
+    <span class="tag tag-agent">Agent</span>
+  </div>
+</header>
+
+<!-- ===================== MAIN ===================== -->
+<div class="main">
+
+<!-- ====== 1. 场景选择 ====== -->
+<section class="section" id="scenario">
+<h2>一、落地场景：为什么选"变更影响分析"</h2>
+<div class="section-rule"></div>
+
+<p>选择落地场景需要满足三个条件：<strong>能发挥你的已有能力</strong>（Go 分析 + Neo4j）、<strong>确实需要 LLM</strong>（不是硬凑）、<strong>范围可控适合学习</strong>（不是一上来就造平台）。</p>
+
+<div class="scenario-card">
+  <div class="sc-title">变更影响分析 Agent（Impact Analysis Agent）</div>
+  <div class="sc-subtitle">开发者输入一个函数名或一段改动描述，Agent 自动分析出所有受影响的上游调用链、涉及的服务和文件，给出测试建议。</div>
+
+  <p><strong>一句话描述</strong>：开发者在 Code Review 或提 PR 时问 —— "我改了 <code>pkg/auth.ValidateToken</code>，会影响到哪些 HTTP Handler？需要关注什么？"</p>
+
+  <p><strong>Agent 做的事</strong>：</p>
+  <ol>
+    <li>理解自然语言，定位到图中的目标函数节点</li>
+    <li>在 Neo4j 中反向遍历调用链，找到所有受影响的上游路径</li>
+    <li>用 LLM 对结果做总结 —— 不是丢一堆节点，而是按模块分组、标注影响等级、给出测试建议</li>
+  </ol>
+</div>
+
+<div class="callout why">
+  <div class="callout-title">为什么这个场景最合适你</div>
+  <p><strong>发挥已有能力</strong>：你的 Go CallGraph 分析器直接产出函数调用关系，你的 Neo4j 加载能力直接把图灌进去。不需要额外的数据处理管线。</p>
+  <p><strong>LLM 不可替代</strong>：纯 Cypher 查询能找到受影响节点，但开发者要的是"人话总结"——按业务模块归类、识别高风险路径、给出优先级建议。这是 LLM 擅长的。</p>
+  <p><strong>Agent 刚好够用</strong>：需要"路由判断 → 选择工具 → 执行查询 → 合成答案"的最小 Agent 循环，不需要复杂的多轮对话或长链推理，非常适合入门。</p>
+  <p><strong>价值明确</strong>：每个做 Code Review 的工程师都需要这个。不需要解释"为什么要用"。</p>
+</div>
+
+<h3>用户故事与交互示例</h3>
+
+<div class="diagram-box"><span class="d-dim">开发者：</span> 我要修改 pkg/auth/token.go 里的 ValidateToken 函数，
+        加一个 token 过期时间的校验逻辑。这个改动会影响哪些服务？
+
+<span class="d-purple">Agent：</span>  分析了 ValidateToken 的上游调用链（共 3 层、12 个调用者），
+        影响范围如下：
+
+        <span class="d-llm">🔴 高影响 — HTTP 层（直接暴露给用户）</span>
+        ├── api/handler.LoginHandler         (api/handler/auth.go:45)
+        ├── api/handler.RefreshTokenHandler  (api/handler/auth.go:112)
+        └── api/middleware.AuthMiddleware     (api/middleware/auth.go:23)
+            └── 该中间件被 <span class="d-go">18 个路由</span> 使用
+
+        <span class="d-neo">🟡 中影响 — Service 层</span>
+        ├── service/user.UserService.GetProfile
+        └── service/order.OrderService.PlaceOrder
+
+        <span class="d-green">🟢 低影响 — 内部工具</span>
+        └── internal/admin.AdminTool.BatchVerify（仅内部使用）
+
+        <span class="d-dim">建议：</span>
+        1. 重点回归 AuthMiddleware —— 它是网关级函数，影响面最大
+        2. LoginHandler 和 RefreshTokenHandler 需要补充过期 token 的测试用例
+        3. OrderService.PlaceOrder 是付款链路，建议做端到端测试</div>
+
+<p>这就是一个完整的交互。注意 Agent 做了三件纯 Cypher 查不到的事：<strong>分层归类</strong>（按 HTTP/Service/Internal）、<strong>风险评级</strong>（红黄绿）、<strong>可执行建议</strong>（测试什么）。这就是 LLM 的价值所在。</p>
+</section>
+
+<hr>
+
+<!-- ====== 2. 架构设计 ====== -->
+<section class="section" id="arch">
+<h2>二、架构设计：四个模块就够了</h2>
+<div class="section-rule"></div>
+
+<p>不要一上来就做"通用 Agent 平台"。你的第一版只需要四个模块，每个模块职责明确：</p>
+
+<div class="diagram-box">
+<span class="d-dim">┌─────────────────────────────────────────────────────────────────┐</span>
+<span class="d-dim">│                       你的 Agent 系统                            │</span>
+<span class="d-dim">│                                                                 │</span>
+<span class="d-dim">│</span>  ┌──────────────┐                                               <span class="d-dim">│</span>
+<span class="d-dim">│</span>  │ <span class="d-go">模块 A</span>        │  <span class="d-dim">← 你已经有的能力</span>                          <span class="d-dim">│</span>
+<span class="d-dim">│</span>  │ Go CallGraph  │──┐                                           <span class="d-dim">│</span>
+<span class="d-dim">│</span>  │ 解析 + 导入    │  │                                           <span class="d-dim">│</span>
+<span class="d-dim">│</span>  └──────────────┘  │  ┌─────────────┐                           <span class="d-dim">│</span>
+<span class="d-dim">│</span>                     └─▶│ <span class="d-neo">模块 B</span>       │                           <span class="d-dim">│</span>
+<span class="d-dim">│</span>                        │ Neo4j 图库   │                           <span class="d-dim">│</span>
+<span class="d-dim">│</span>                        │ + 索引       │                           <span class="d-dim">│</span>
+<span class="d-dim">│</span>                        └──────┬──────┘                           <span class="d-dim">│</span>
+<span class="d-dim">│</span>                               │                                   <span class="d-dim">│</span>
+<span class="d-dim">│</span>                               ▼                                   <span class="d-dim">│</span>
+<span class="d-dim">│</span>  ┌──────────────┐   ┌─────────────────┐   ┌──────────────────┐  <span class="d-dim">│</span>
+<span class="d-dim">│</span>  │ 用户输入      │──▶│ <span class="d-purple">模块 C</span>           │──▶│ <span class="d-llm">模块 D</span>            │  <span class="d-dim">│</span>
+<span class="d-dim">│</span>  │ (自然语言)    │   │ Agent 编排       │   │ LLM 合成答案      │  <span class="d-dim">│</span>
+<span class="d-dim">│</span>  └──────────────┘   │ · 实体识别        │   │ · 结果归类         │  <span class="d-dim">│</span>
+<span class="d-dim">│</span>                     │ · 工具选择        │   │ · 风险评估         │  <span class="d-dim">│</span>
+<span class="d-dim">│</span>                     │ · Cypher 执行     │   │ · 建议生成         │  <span class="d-dim">│</span>
+<span class="d-dim">│</span>                     └─────────────────┘   └──────────────────┘  <span class="d-dim">│</span>
+<span class="d-dim">│                                                                 │</span>
+<span class="d-dim">└─────────────────────────────────────────────────────────────────┘</span>
+<span class="d-dim">                                                                    </span>
+<span class="d-go">A = 已有</span>     <span class="d-neo">B = 已有</span>     <span class="d-purple">C = 新建（核心）</span>    <span class="d-llm">D = 新建（薄层）</span></div>
+
+<p>你的工作量集中在 <strong>模块 C</strong>（Agent 编排）和 <strong>模块 D</strong>（LLM 调用）。模块 A 和 B 是你的已有能力，只需做少量适配。</p>
+
+<h3>模块 C 拆解：Agent 核心逻辑</h3>
+
+<p>模块 C 是这个项目中你学习 Agent 的核心。它做三件事：</p>
+
+<table>
+<tr><th>步骤</th><th>做什么</th><th>怎么做</th><th>备注</th></tr>
+<tr>
+  <td><strong>① 实体识别</strong></td>
+  <td>从用户输入中提取目标函数名</td>
+  <td>LLM 提取 + Neo4j 模糊匹配确认</td>
+  <td>这是 Agent 的第一个 Tool Call</td>
+</tr>
+<tr>
+  <td><strong>② 图查询</strong></td>
+  <td>执行影响分析 Cypher</td>
+  <td>预定义的 Cypher 模板，参数化执行</td>
+  <td>这是 Agent 的第二个 Tool Call</td>
+</tr>
+<tr>
+  <td><strong>③ 结果合成</strong></td>
+  <td>把图查询结果交给 LLM 总结</td>
+  <td>Prompt = 查询结果 + 总结要求</td>
+  <td>最终输出</td>
+</tr>
+</table>
+
+<div class="callout tip">
+  <div class="callout-title">关键认知：Agent = LLM + Tools + 循环</div>
+  <p>不要被 Agent 框架的复杂性吓到。本质上 Agent 就是：LLM 决定下一步调用哪个 Tool → 执行 Tool 拿到结果 → LLM 决定是继续调 Tool 还是输出答案。你的第一版甚至不需要 LangGraph —— 一个 <code>for</code> 循环 + <code>if/else</code> 就能实现。等跑通了再换框架不迟。</p>
+</div>
+</section>
+
+<hr>
+
+<!-- ====== 3. 技术选型 ====== -->
+<section class="section" id="stack">
+<h2>三、技术选型：最小技术栈</h2>
+<div class="section-rule"></div>
+
+<table>
+<tr><th>层</th><th>选型</th><th>理由</th></tr>
+<tr><td>静态分析</td><td>你现有的 Go CallGraph 工具</td><td>已有，不动</td></tr>
+<tr><td>图数据库</td><td>Neo4j（你现有的加载能力）</td><td>已有，不动</td></tr>
+<tr><td>Agent 编排</td><td><strong>Python + 手写循环</strong>（Phase 0）<br>→ LangGraph（Phase 2）</td><td>先理解原理，再用框架</td></tr>
+<tr><td>LLM</td><td>Claude API / OpenAI API</td><td>用 Function Calling / Tool Use</td></tr>
+<tr><td>接口</td><td>CLI（Phase 0）→ HTTP API（Phase 1）</td><td>先做命令行能用，再做 API</td></tr>
+<tr><td>向量嵌入</td><td>Phase 1 再引入</td><td>Phase 0 不需要，精确名称匹配够用</td></tr>
+</table>
+
+<div class="callout warn">
+  <div class="callout-title">避坑：不要在 Phase 0 引入的东西</div>
+  <p>向量数据库、LangChain 全家桶、复杂的 Prompt 管理系统、前端 UI。这些都是 Phase 0 跑通后再加的。你的目标是<strong>用最少的代码让 Agent 循环跑起来</strong>。</p>
+</div>
+</section>
+
+<hr>
+
+<!-- ====== 4. 图 Schema ====== -->
+<section class="section" id="schema">
+<h2>四、Neo4j 图 Schema（适配你的 Go 分析器）</h2>
+<div class="section-rule"></div>
+
+<p>你的 Go CallGraph 分析器大概率输出的是函数级调用关系。以下 Schema 专门为 Go 语言特点设计：</p>
+
+<div class="diagram-box"><span class="d-neo">节点类型</span>
+
+  <span class="d-go">(:Package)</span>   — Go 包
+    ├── path       : "github.com/yourorg/project/pkg/auth"
+    ├── name       : "auth"
+    └── dir        : "pkg/auth"
+
+  <span class="d-go">(:Function)</span>  — 函数/方法
+    ├── fqn        : "pkg/auth.(*TokenService).ValidateToken"  <span class="d-dim">← 唯一键</span>
+    ├── name       : "ValidateToken"
+    ├── receiver   : "*TokenService"  <span class="d-dim">（方法时有值，函数时为空）</span>
+    ├── file       : "pkg/auth/token.go"
+    ├── line_start : 45
+    ├── line_end   : 82
+    ├── signature  : "func (s *TokenService) ValidateToken(token string) (bool, error)"
+    ├── exported   : true
+    └── is_test    : false
+
+  <span class="d-go">(:Interface)</span> — 接口（可选，Phase 1）
+    ├── fqn        : "pkg/auth.Authenticator"
+    └── name       : "Authenticator"
+
+<span class="d-neo">关系类型</span>
+
+  <span class="d-go">(:Package)-[:CONTAINS]->(:Function)</span>
+  <span class="d-go">(:Function)-[:CALLS]->(:Function)</span>
+    └── line : 67  <span class="d-dim">（调用发生的行号）</span>
+  <span class="d-go">(:Function)-[:IMPLEMENTS]->(:Interface)</span>  <span class="d-dim">（Phase 1）</span>
+  <span class="d-go">(:Package)-[:IMPORTS]->(:Package)</span>        <span class="d-dim">（Phase 1）</span></div>
+
+<h3>导入后立刻要建的索引</h3>
+
+<pre><code><span class="cm">-- 唯一性约束（必须，加速 MERGE 和查找）</span>
+<span class="kw">CREATE CONSTRAINT</span> func_fqn <span class="kw">FOR</span> (f:<span class="type">Function</span>) <span class="kw">REQUIRE</span> f.fqn <span class="kw">IS UNIQUE</span>;
+<span class="kw">CREATE CONSTRAINT</span> pkg_path <span class="kw">FOR</span> (p:<span class="type">Package</span>) <span class="kw">REQUIRE</span> p.path <span class="kw">IS UNIQUE</span>;
+
+<span class="cm">-- 辅助索引（加速模糊查找）</span>
+<span class="kw">CREATE INDEX</span> func_name <span class="kw">FOR</span> (f:<span class="type">Function</span>) <span class="kw">ON</span> (f.name);
+<span class="kw">CREATE INDEX</span> func_file <span class="kw">FOR</span> (f:<span class="type">Function</span>) <span class="kw">ON</span> (f.file);
+
+<span class="cm">-- 全文索引（支持名称搜索）</span>
+<span class="kw">CREATE FULLTEXT INDEX</span> func_search
+<span class="kw">FOR</span> (f:<span class="type">Function</span>) <span class="kw">ON EACH</span> [f.name, f.fqn, f.signature];</code></pre>
+</section>
+
+<hr>
+
+<!-- ====== 5. 核心 Cypher ====== -->
+<section class="section" id="cypher">
+<h2>五、核心 Cypher 查询（你的 Agent Tools）</h2>
+<div class="section-rule"></div>
+
+<p>Agent 的 Tools 就是下面这几条 Cypher。Phase 0 你只需要这 4 个 Tool，足够覆盖变更影响分析场景：</p>
+
+<h3>Tool 1：模糊查找函数</h3>
+<p>用户说的函数名可能不精确。这个 Tool 帮 Agent 把自然语言中的名称映射到图里的真实节点。</p>
+
+<span class="code-file">find_function.cypher</span>
+<pre><code><span class="cm">// 输入：$name（用户提到的函数名片段）</span>
+<span class="cm">// 输出：候选函数列表</span>
+<span class="kw">CALL</span> db.index.fulltext.queryNodes(<span class="str">'func_search'</span>, $name)
+<span class="kw">YIELD</span> node, score
+<span class="kw">WHERE</span> score > <span class="num">0.5</span>
+<span class="kw">RETURN</span> node.fqn  <span class="kw">AS</span> fqn,
+       node.name <span class="kw">AS</span> name,
+       node.file <span class="kw">AS</span> file,
+       node.signature <span class="kw">AS</span> signature,
+       score
+<span class="kw">ORDER BY</span> score <span class="kw">DESC</span>
+<span class="kw">LIMIT</span> <span class="num">5</span></code></pre>
+
+<h3>Tool 2：上游影响分析（核心）</h3>
+<p>从目标函数出发，反向找到所有调用它的函数，最多 N 层。</p>
+
+<span class="code-file">impact_analysis.cypher</span>
+<pre><code><span class="cm">// 输入：$target_fqn, $max_depth（默认 5）</span>
+<span class="cm">// 输出：所有受影响的上游函数及其调用路径</span>
+<span class="kw">MATCH</span> path = (caller:<span class="type">Function</span>)-[:<span class="op">CALLS</span>*1..5]->(target:<span class="type">Function</span> {fqn: $target_fqn})
+<span class="kw">WITH</span> caller,
+     length(path) <span class="kw">AS</span> depth,
+     [n <span class="kw">IN</span> nodes(path) | n.fqn] <span class="kw">AS</span> chain
+<span class="kw">OPTIONAL MATCH</span> (pkg:<span class="type">Package</span>)-[:<span class="op">CONTAINS</span>]->(caller)
+<span class="kw">RETURN</span> caller.fqn       <span class="kw">AS</span> affected_fqn,
+       caller.name      <span class="kw">AS</span> affected_name,
+       caller.file      <span class="kw">AS</span> file,
+       caller.exported  <span class="kw">AS</span> is_exported,
+       pkg.name         <span class="kw">AS</span> package_name,
+       depth,
+       chain
+<span class="kw">ORDER BY</span> depth, pkg.name</code></pre>
+
+<h3>Tool 3：直接调用者（轻量版）</h3>
+<p>只看一层直接调用者，用于快速预览。</p>
+
+<span class="code-file">direct_callers.cypher</span>
+<pre><code><span class="kw">MATCH</span> (caller:<span class="type">Function</span>)-[r:<span class="op">CALLS</span>]->(target:<span class="type">Function</span> {fqn: $target_fqn})
+<span class="kw">OPTIONAL MATCH</span> (pkg:<span class="type">Package</span>)-[:<span class="op">CONTAINS</span>]->(caller)
+<span class="kw">RETURN</span> caller.fqn  <span class="kw">AS</span> caller_fqn,
+       caller.name <span class="kw">AS</span> caller_name,
+       caller.file <span class="kw">AS</span> file,
+       r.line      <span class="kw">AS</span> call_line,
+       pkg.name    <span class="kw">AS</span> package
+<span class="kw">ORDER BY</span> pkg.name</code></pre>
+
+<h3>Tool 4：函数调用链路径</h3>
+<p>找从函数 A 到函数 B 的所有调用路径。</p>
+
+<span class="code-file">call_path.cypher</span>
+<pre><code><span class="kw">MATCH</span> path = shortestPath(
+  (a:<span class="type">Function</span> {fqn: $from_fqn})-[:<span class="op">CALLS</span>*..10]->(b:<span class="type">Function</span> {fqn: $to_fqn})
+)
+<span class="kw">RETURN</span> [n <span class="kw">IN</span> nodes(path) | n.fqn] <span class="kw">AS</span> path,
+       length(path) <span class="kw">AS</span> hops</code></pre>
+</section>
+
+<hr>
+
+<!-- ====== 6. Agent 实现 ====== -->
+<section class="section" id="agent">
+<h2>六、Agent 实现（手把手 Phase 0 代码）</h2>
+<div class="section-rule"></div>
+
+<p>以下是 Phase 0 的完整 Agent 实现。不用框架，用 Python 裸写，让你看清 Agent 的每一步在干什么。</p>
+
+<span class="code-file">agent.py — Phase 0 完整实现</span>
+<pre><code><span class="kw">import</span> json
+<span class="kw">from</span> anthropic <span class="kw">import</span> Anthropic
+<span class="kw">from</span> neo4j <span class="kw">import</span> GraphDatabase
+
+<span class="cm"># ── 连接 ──</span>
+client = Anthropic()
+driver = GraphDatabase.driver(<span class="str">"bolt://localhost:7687"</span>, auth=(<span class="str">"neo4j"</span>, <span class="str">"password"</span>))
+
+<span class="cm"># ── 定义 Tools（给 LLM 看的描述）──</span>
+TOOLS = [
+    {
+        <span class="str">"name"</span>: <span class="str">"find_function"</span>,
+        <span class="str">"description"</span>: <span class="str">"根据函数名模糊搜索，返回匹配的函数列表。当用户提到一个函数名但不确定全限定名时使用。"</span>,
+        <span class="str">"input_schema"</span>: {
+            <span class="str">"type"</span>: <span class="str">"object"</span>,
+            <span class="str">"properties"</span>: {
+                <span class="str">"name"</span>: {<span class="str">"type"</span>: <span class="str">"string"</span>, <span class="str">"description"</span>: <span class="str">"函数名或名称片段"</span>}
+            },
+            <span class="str">"required"</span>: [<span class="str">"name"</span>]
+        }
+    },
+    {
+        <span class="str">"name"</span>: <span class="str">"impact_analysis"</span>,
+        <span class="str">"description"</span>: <span class="str">"分析修改某个函数后，所有受影响的上游调用者。返回调用链和文件位置。"</span>,
+        <span class="str">"input_schema"</span>: {
+            <span class="str">"type"</span>: <span class="str">"object"</span>,
+            <span class="str">"properties"</span>: {
+                <span class="str">"target_fqn"</span>: {<span class="str">"type"</span>: <span class="str">"string"</span>, <span class="str">"description"</span>: <span class="str">"目标函数的全限定名"</span>},
+                <span class="str">"max_depth"</span>:  {<span class="str">"type"</span>: <span class="str">"integer"</span>, <span class="str">"description"</span>: <span class="str">"最大查找深度，默认 5"</span>}
+            },
+            <span class="str">"required"</span>: [<span class="str">"target_fqn"</span>]
+        }
+    },
+    {
+        <span class="str">"name"</span>: <span class="str">"direct_callers"</span>,
+        <span class="str">"description"</span>: <span class="str">"查找直接调用某函数的所有函数。用于快速了解一层调用关系。"</span>,
+        <span class="str">"input_schema"</span>: {
+            <span class="str">"type"</span>: <span class="str">"object"</span>,
+            <span class="str">"properties"</span>: {
+                <span class="str">"target_fqn"</span>: {<span class="str">"type"</span>: <span class="str">"string"</span>, <span class="str">"description"</span>: <span class="str">"目标函数的全限定名"</span>}
+            },
+            <span class="str">"required"</span>: [<span class="str">"target_fqn"</span>]
+        }
+    }
+]
+
+<span class="cm"># ── Tool 执行器：Cypher 查询 ──</span>
+<span class="kw">def</span> <span class="fn">execute_tool</span>(tool_name: str, tool_input: dict) -> str:
+    <span class="str">"""执行 Tool 并返回 JSON 字符串结果"""</span>
+    <span class="kw">with</span> driver.session() <span class="kw">as</span> session:
+        <span class="kw">if</span> tool_name == <span class="str">"find_function"</span>:
+            result = session.run(<span class="str">"""
+                CALL db.index.fulltext.queryNodes('func_search', $name)
+                YIELD node, score WHERE score > 0.5
+                RETURN node.fqn AS fqn, node.name AS name,
+                       node.file AS file, node.signature AS sig, score
+                ORDER BY score DESC LIMIT 5
+            """</span>, name=tool_input[<span class="str">"name"</span>])
+
+        <span class="kw">elif</span> tool_name == <span class="str">"impact_analysis"</span>:
+            depth = tool_input.get(<span class="str">"max_depth"</span>, <span class="num">5</span>)
+            result = session.run(<span class="str">"""
+                MATCH path = (caller:Function)-[:CALLS*1..$depth]->
+                             (target:Function {fqn: $fqn})
+                WITH caller, length(path) AS depth,
+                     [n IN nodes(path) | n.fqn] AS chain
+                OPTIONAL MATCH (pkg:Package)-[:CONTAINS]->(caller)
+                RETURN caller.fqn AS fqn, caller.name AS name,
+                       caller.file AS file, caller.exported AS exported,
+                       pkg.name AS package, depth, chain
+                ORDER BY depth, pkg.name
+            """</span>, fqn=tool_input[<span class="str">"target_fqn"</span>], depth=depth)
+
+        <span class="kw">elif</span> tool_name == <span class="str">"direct_callers"</span>:
+            result = session.run(<span class="str">"""
+                MATCH (caller:Function)-[r:CALLS]->(target:Function {fqn: $fqn})
+                OPTIONAL MATCH (pkg:Package)-[:CONTAINS]->(caller)
+                RETURN caller.fqn AS fqn, caller.name AS name,
+                       caller.file AS file, r.line AS call_line, pkg.name AS pkg
+                ORDER BY pkg.name
+            """</span>, fqn=tool_input[<span class="str">"target_fqn"</span>])
+
+        <span class="kw">return</span> json.dumps([dict(r) <span class="kw">for</span> r <span class="kw">in</span> result], default=str)
+
+<span class="cm"># ── Agent 主循环 ──</span>
+<span class="kw">def</span> <span class="fn">run_agent</span>(user_question: str) -> str:
+    <span class="str">"""这就是整个 Agent —— 一个 while 循环"""</span>
+
+    system_prompt = <span class="str">"""你是一个 Go 代码库的变更影响分析助手。
+你可以使用工具查询代码的调用图（存储在 Neo4j 中）。
+
+工作流程：
+1. 先用 find_function 定位用户提到的函数
+2. 用 impact_analysis 分析影响范围
+3. 将结果按包/模块分组，标注风险等级（高=HTTP层/中间件，中=Service层，低=内部工具），给出测试建议
+
+回答时使用中文，结构清晰。"""</span>
+
+    messages = [{<span class="str">"role"</span>: <span class="str">"user"</span>, <span class="str">"content"</span>: user_question}]
+
+    <span class="cm"># Agent 循环：LLM 决定调 Tool 还是输出答案</span>
+    <span class="kw">while True</span>:
+        response = client.messages.create(
+            model=<span class="str">"claude-sonnet-4-20250514"</span>,
+            max_tokens=<span class="num">4096</span>,
+            system=system_prompt,
+            tools=TOOLS,
+            messages=messages
+        )
+
+        <span class="cm"># 如果 LLM 决定结束（不再调 Tool），返回答案</span>
+        <span class="kw">if</span> response.stop_reason == <span class="str">"end_turn"</span>:
+            <span class="kw">return</span> <span class="str">""</span>.join(
+                block.text <span class="kw">for</span> block <span class="kw">in</span> response.content
+                <span class="kw">if</span> block.type == <span class="str">"text"</span>
+            )
+
+        <span class="cm"># 如果 LLM 决定调 Tool</span>
+        <span class="kw">if</span> response.stop_reason == <span class="str">"tool_use"</span>:
+            <span class="cm"># 把 LLM 的回复（含 Tool 请求）加入对话</span>
+            messages.append({<span class="str">"role"</span>: <span class="str">"assistant"</span>, <span class="str">"content"</span>: response.content})
+
+            <span class="cm"># 执行每个 Tool 调用</span>
+            tool_results = []
+            <span class="kw">for</span> block <span class="kw">in</span> response.content:
+                <span class="kw">if</span> block.type == <span class="str">"tool_use"</span>:
+                    print(f<span class="str">"  → 调用工具: {block.name}({block.input})"</span>)
+                    result = execute_tool(block.name, block.input)
+                    tool_results.append({
+                        <span class="str">"type"</span>: <span class="str">"tool_result"</span>,
+                        <span class="str">"tool_use_id"</span>: block.id,
+                        <span class="str">"content"</span>: result
+                    })
+
+            <span class="cm"># 把 Tool 结果加入对话，继续循环</span>
+            messages.append({<span class="str">"role"</span>: <span class="str">"user"</span>, <span class="str">"content"</span>: tool_results})
+
+<span class="cm"># ── 运行 ──</span>
+<span class="kw">if</span> __name__ == <span class="str">"__main__"</span>:
+    answer = run_agent(<span class="str">"我要修改 ValidateToken 函数，会影响哪些服务？"</span>)
+    print(answer)</code></pre>
+
+<div class="callout idea">
+  <div class="callout-title">这段代码的精髓</div>
+  <p>整个 Agent 就是 <code>while True</code> 里的一个循环。LLM 看到用户问题和 Tool 描述后，<strong>自己决定</strong>先调 <code>find_function</code>（定位函数），再调 <code>impact_analysis</code>（分析影响），最后输出总结。你不需要写 if/else 来编排步骤 —— <strong>编排逻辑在 LLM 的脑子里</strong>。这就是 Agent 和传统程序的本质区别。</p>
+</div>
+</section>
+
+<hr>
+
+<!-- ====== 7. Prompt 设计 ====== -->
+<section class="section" id="prompt">
+<h2>七、Prompt 设计要点</h2>
+<div class="section-rule"></div>
+
+<p>Prompt 是 Agent 的"灵魂"。以下是合成答案阶段的 System Prompt 关键要素：</p>
+
+<h3>角色定义（不要太长）</h3>
+<pre><code><span class="str">"""你是一个 Go 代码库的变更影响分析助手。
+你的用户是 Go 开发者，正在做 Code Review 或准备提 PR。
+你通过查询调用图（Neo4j）来分析代码变更的影响范围。"""</span></code></pre>
+
+<h3>输出格式约束（关键）</h3>
+<pre><code><span class="str">"""回答要求：
+1. 按影响层级分组：HTTP 层 > Service 层 > 内部工具
+2. 每个受影响函数注明：全限定名、文件路径、行号
+3. 标注风险等级：🔴 高（面向用户的接口）/ 🟡 中 / 🟢 低
+4. 最后给出 2-3 条可执行的测试建议
+5. 如果影响范围超过 20 个函数，只展示最重要的 10 个并说明总数"""</span></code></pre>
+
+<h3>Tool 使用策略（教 LLM 怎么用工具）</h3>
+<pre><code><span class="str">"""工具使用策略：
+- 用户提到的函数名可能不精确，必须先用 find_function 确认
+- 如果 find_function 返回多个候选，选最匹配的那个，或询问用户
+- impact_analysis 默认深度 5 层，除非用户特别要求更深
+- 如果结果为空，说明该函数没有上游调用者（可能是入口函数）"""</span></code></pre>
+
+<div class="callout tip">
+  <div class="callout-title">Prompt 调优的实操建议</div>
+  <p>不要一次性把 Prompt 写完美。先用最简版跑起来，看 Agent 哪里表现不好（比如不分组、忘记标文件路径），然后<strong>针对具体问题加约束</strong>。每次只改一处，测试效果。这比"设计完美 Prompt"快 10 倍。</p>
+</div>
+</section>
+
+<hr>
+
+<!-- ====== 8. Roadmap ====== -->
+<section class="section" id="roadmap">
+<h2>八、Roadmap：四个阶段从 MVP 到生产</h2>
+<div class="section-rule"></div>
+
+<div class="roadmap">
+
+  <div class="rm-phase p0">
+    <div class="rm-label">Phase 0 — 跑通 Agent 循环</div>
+    <div class="rm-title">CLI 可用的最小 Agent</div>
+    <div class="rm-detail">
+      <strong>目标</strong>：在命令行里输入自然语言问题，得到影响分析的答案。<br>
+      <strong>做什么</strong>：<br>
+      <ul class="checklist">
+        <li>用你的 Go 工具分析一个真实项目的 CallGraph，导入 Neo4j</li>
+        <li>建好索引（唯一性约束 + 全文索引）</li>
+        <li>写上面那个 agent.py，定义 3 个 Tools</li>
+        <li>手写 System Prompt v1</li>
+        <li>用 5 个真实问题测试，记录 Agent 的 Tool 调用链</li>
+      </ul>
+      <strong>不做什么</strong>：不做 UI、不做向量搜索、不用 LangGraph、不做接口。<br>
+      <strong>交付物</strong>：一个能在终端跑的 Python 脚本。
+    </div>
+    <div class="rm-time">⏱ 预计 2-3 天</div>
+  </div>
+
+  <div class="rm-phase p1">
+    <div class="rm-label">Phase 1 — 能力增强</div>
+    <div class="rm-title">更多 Tools + 更好的实体识别</div>
+    <div class="rm-detail">
+      <strong>目标</strong>：覆盖更多查询类型，提升函数名识别的准确率。<br>
+      <strong>做什么</strong>：<br>
+      <ul class="checklist">
+        <li>新增 Tool：<code>call_path</code>（两点之间路径）、<code>dead_code</code>（未被调用的导出函数）</li>
+        <li>引入向量嵌入：对函数签名生成 embedding，支持语义模糊搜索</li>
+        <li>Schema 增强：加入 Interface 节点和 IMPLEMENTS 关系</li>
+        <li>加入 Package 级别的 IMPORTS 关系</li>
+        <li>优化 Prompt：根据 Phase 0 的测试结果修复具体问题</li>
+        <li>暴露为 HTTP API（FastAPI，单个 POST 端点）</li>
+      </ul>
+      <strong>交付物</strong>：HTTP API + 6 个 Tools + 向量搜索能力。
+    </div>
+    <div class="rm-time">⏱ 预计 1 周</div>
+  </div>
+
+  <div class="rm-phase p2">
+    <div class="rm-label">Phase 2 — 工程化</div>
+    <div class="rm-title">可靠性、可观测、CI 集成</div>
+    <div class="rm-detail">
+      <strong>目标</strong>：能在团队内推广使用。<br>
+      <strong>做什么</strong>：<br>
+      <ul class="checklist">
+        <li>迁移到 LangGraph：标准化 Agent 的状态管理和错误处理</li>
+        <li>增量更新：Git commit hook 触发 CallGraph 重新分析和 Neo4j 更新</li>
+        <li>安全防护：Neo4j 只读用户 + Cypher 白名单校验</li>
+        <li>可观测性：记录每次查询的 Tool 调用链、耗时、Token 用量</li>
+        <li>CI 集成：PR 评论中自动附加影响分析摘要（GitHub Action / GitLab CI）</li>
+        <li>评估基准：10 个标准问答对，自动化回归测试</li>
+      </ul>
+      <strong>交付物</strong>：CI 可用的服务 + 监控面板。
+    </div>
+    <div class="rm-time">⏱ 预计 2 周</div>
+  </div>
+
+  <div class="rm-phase p3">
+    <div class="rm-label">Phase 3 — 高级特性</div>
+    <div class="rm-title">Text2Cypher + 多仓库 + IDE 插件</div>
+    <div class="rm-detail">
+      <strong>目标</strong>：从"影响分析工具"进化为"代码智能平台"。<br>
+      <strong>做什么</strong>：<br>
+      <ul class="checklist">
+        <li>Text2Cypher：支持任意自然语言查询，而非只有预定义 Tools</li>
+        <li>图算法增强：PageRank（核心函数识别）、社区检测（模块聚类）</li>
+        <li>多仓库支持：微服务场景下跨仓库的调用链分析</li>
+        <li>IDE 插件：VSCode / GoLand 中右键函数即可触发分析</li>
+        <li>MCP Server：发布为 MCP Server，可被 Claude Desktop 等客户端直接调用</li>
+      </ul>
+      <strong>交付物</strong>：完整的代码智能分析平台。
+    </div>
+    <div class="rm-time">⏱ 持续迭代</div>
+  </div>
+
+</div>
+</section>
+
+<hr>
+
+<!-- ====== 9. Phase 0 Checklist ====== -->
+<section class="section" id="checklist">
+<h2>九、Phase 0 执行清单（可以今天就开始）</h2>
+<div class="section-rule"></div>
+
+<p>按顺序做，每一步都有明确的"做完"标准：</p>
+
+<table>
+<tr><th>#</th><th>任务</th><th>完成标准</th><th>预计耗时</th></tr>
+<tr>
+  <td>1</td>
+  <td>选一个你熟悉的 Go 项目（建议 5000-20000 行）</td>
+  <td>项目可编译</td>
+  <td>10 min</td>
+</tr>
+<tr>
+  <td>2</td>
+  <td>用你的 Go CallGraph 工具分析，输出函数和调用关系</td>
+  <td>JSON/CSV 文件可读</td>
+  <td>30 min</td>
+</tr>
+<tr>
+  <td>3</td>
+  <td>用你的 Neo4j 加载能力导入数据</td>
+  <td><code>MATCH (f:Function) RETURN count(f)</code> 有数据</td>
+  <td>30 min</td>
+</tr>
+<tr>
+  <td>4</td>
+  <td>手动执行 impact_analysis.cypher 验证图数据正确</td>
+  <td>选一个函数，Cypher 返回其调用者</td>
+  <td>15 min</td>
+</tr>
+<tr>
+  <td>5</td>
+  <td>建立索引（唯一性约束 + 全文索引）</td>
+  <td><code>SHOW INDEXES</code> 看到 3 个索引</td>
+  <td>5 min</td>
+</tr>
+<tr>
+  <td>6</td>
+  <td>安装 <code>anthropic</code> + <code>neo4j</code> Python 包</td>
+  <td><code>pip install anthropic neo4j</code> 成功</td>
+  <td>2 min</td>
+</tr>
+<tr>
+  <td>7</td>
+  <td>复制上面的 agent.py，配置连接信息</td>
+  <td>脚本不报导入错误</td>
+  <td>10 min</td>
+</tr>
+<tr>
+  <td>8</td>
+  <td>运行第一个问题测试</td>
+  <td>看到 Agent 的 Tool 调用链和最终答案</td>
+  <td>5 min</td>
+</tr>
+<tr>
+  <td>9</td>
+  <td>用 5 个不同问题测试，记录表现</td>
+  <td>有一个笔记记录哪些好/哪些需要改进</td>
+  <td>30 min</td>
+</tr>
+<tr>
+  <td>10</td>
+  <td>根据测试结果调整 System Prompt</td>
+  <td>主要问题修复</td>
+  <td>30 min</td>
+</tr>
+</table>
+
+<div class="callout tip">
+  <div class="callout-title">总计 ≈ 3 小时</div>
+  <p>因为模块 A（Go 分析）和模块 B（Neo4j 加载）你已经有了，你的 Phase 0 实际工作量非常小。最核心的新代码就是那个 <code>agent.py</code> —— 不到 100 行。</p>
+</div>
+</section>
+
+<hr>
+
+<!-- ====== 10. 关键决策 ====== -->
+<section class="section" id="decisions">
+<h2>十、关键决策记录</h2>
+<div class="section-rule"></div>
+
+<p>以下是设计过程中的关键决策点，以及为什么这样选：</p>
+
+<h3>Q：为什么 Phase 0 不用 LangGraph / LangChain？</h3>
+<p>因为框架会遮蔽 Agent 的本质。当你手写 <code>while True</code> 循环时，你能清楚看到：LLM 什么时候决定调 Tool、Tool 的结果怎么回传、对话历史怎么积累。理解了这些，再用框架就是"语法糖"而已。反过来，如果一开始就用框架，遇到问题时你不知道是框架的 bug 还是你对 Agent 的理解有误。</p>
+
+<h3>Q：为什么用 Cypher Template 而不是 Text2Cypher？</h3>
+<p>变更影响分析的查询模式是<strong>已知的、有限的</strong>（反向遍历、直接调用者、路径查找）。用预定义 Cypher 模板可以保证 100% 正确执行，不会因为 LLM 生成了错误的 Cypher 而挂掉。Text2Cypher 是 Phase 3 的事 —— 当你需要支持"任意问题"时才引入。</p>
+
+<h3>Q：为什么 Agent 编排用 Python 而不是 Go？</h3>
+<p>LLM SDK 生态在 Python 侧更成熟（Anthropic SDK、LangGraph、LlamaIndex 等都是 Python-first）。你的 Go 工具负责静态分析和数据导入（它擅长的），Python 负责 Agent 编排和 LLM 调用（它擅长的）。两者通过 Neo4j 解耦，各司其职。</p>
+
+<h3>Q：向量嵌入什么时候引入？</h3>
+<p>Phase 1。Phase 0 用全文索引做函数名匹配就够了，因为用户通常会说出比较精确的函数名。向量嵌入在"用户用自然语言描述功能但不知道函数名"时才有优势（比如"处理 JWT 的那个函数"），这是增强能力，不是核心能力。</p>
+
+<h3>Q：怎么处理 Go 的接口和动态分发？</h3>
+<p>Phase 0 忽略。Go 的接口分发确实会让静态 CallGraph 不完整（因为不知道运行时具体调用了哪个实现），但这不影响 80% 的场景。Phase 1 引入 Interface 节点和 IMPLEMENTS 关系后，Agent 可以在遇到接口方法时列出"所有可能的实现"，标注为"不确定"。</p>
+</section>
+
+<hr>
+
+<!-- ====== 11. 进阶方向 ====== -->
+<section class="section" id="beyond">
+<h2>十一、Phase 0 之后：三个值得探索的方向</h2>
+<div class="section-rule"></div>
+
+<h3>方向 A：CI/CD 集成 —— PR 自动评审</h3>
+<p>在 GitHub Action 中，每当 PR 提交时自动触发 Agent 分析变更文件中涉及的函数，在 PR 评论中自动附上影响分析报告。这是最直接的团队价值 —— 每个 Code Reviewer 都能受益。</p>
+
+<div class="diagram-box"><span class="d-dim">PR 提交</span>
+   │
+   ▼
+<span class="d-go">git diff → 变更函数列表</span>
+   │
+   ▼
+<span class="d-neo">Neo4j 影响分析 × N个函数</span>
+   │
+   ▼
+<span class="d-llm">LLM 合成影响报告</span>
+   │
+   ▼
+<span class="d-purple">GitHub Comment API → PR 评论</span></div>
+
+<h3>方向 B：MCP Server —— 让任何 AI 客户端调用</h3>
+<p>把你的 Agent 封装为 MCP（Model Context Protocol）Server，发布后可以被 Claude Desktop、Cursor、Windsurf 等任何支持 MCP 的 AI 客户端直接调用。开发者在 IDE 里就能问"这个函数改了会影响什么"。</p>
+
+<h3>方向 C：Text2Cypher —— 支持任意图查询</h3>
+<p>当预定义 Tools 覆盖不了用户问题时（比如"哪些包之间有循环依赖"），引入 Text2Cypher 让 LLM 直接生成 Cypher 查询。这需要更多的安全防护（只读用户、Cypher 白名单），但灵活性大幅提升。</p>
+
+<div class="callout idea">
+  <div class="callout-title">选择建议</div>
+  <p>如果目标是<strong>团队推广</strong>，选 A（CI 集成）—— 价值最直观。<br>
+  如果目标是<strong>学习 Agent 生态</strong>，选 B（MCP Server）—— 接触前沿协议。<br>
+  如果目标是<strong>深入 GraphRAG</strong>，选 C（Text2Cypher）—— 挑战最大但收获最多。</p>
+</div>
+</section>
+
+<hr>
+
+<!-- ====== SUMMARY ====== -->
+<section class="section" id="summary">
+<h2>总结</h2>
+<div class="section-rule"></div>
+
+<p>整个方案可以用一张图概括：</p>
+
+<div class="diagram-box">
+<span class="d-go">你已经有的</span>                  <span class="d-purple">你要新建的</span>                <span class="d-llm">最终产出</span>
+─────────────              ─────────────             ────────────
+
+Go CallGraph ──┐                                    
+               ├──▶ Neo4j ──▶ <span class="d-purple">Agent 循环</span> ──▶ <span class="d-llm">影响分析报告</span>
+Neo4j 加载  ───┘           (100行 Python)      (分组 + 评级 + 建议)
+                                │
+                           <span class="d-dim">LLM 决定：</span>
+                           <span class="d-dim">调哪个 Tool</span>
+                           <span class="d-dim">怎么总结结果</span>
+</div>
+
+<p><strong>核心信息</strong>：你不需要造一个 Agent 框架，你只需要写一个 100 行的 <code>while True</code> 循环，把你已有的 Go 分析能力和 Neo4j 图库通过 LLM 的 Tool Use 机制串联起来。场景选"变更影响分析"是因为它刚好在你的能力圈内，同时又确实需要 LLM 来做最后一公里的总结和建议。</p>
+
+<p>Phase 0 今天就能开始，3 小时后你就有一个能用的 Agent。</p>
+</section>
+
+</div>
+
+<footer class="footer">
+  Go CallGraph × Neo4j — LLM Agent 落地方案 · 2026-03-12
+</footer>
+
+</body>
+</html>
